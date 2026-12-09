@@ -13,5 +13,16 @@ prod=os.environ.get('PRODUCTION_BRANCH','main').strip()
 if url and branch==prod:
  run('tools/prepare_production.py',url)
 else:
- print('DEMO / preview: search-engine indexing stays blocked. No confirmed production domain.')
+ # Always reset preview/branch deploys to noindex, even if the repository
+ # contains production-generated _headers or robots.txt from a prior build.
+ headers_path = ROOT / '_headers'
+ headers = headers_path.read_text(encoding='utf-8') if headers_path.exists() else '/*\n'
+ if 'X-Robots-Tag: noindex' not in headers:
+  headers = headers.replace('/*\n', '/*\n  X-Robots-Tag: noindex, nofollow\n', 1)
+ headers_path.write_text(headers,encoding='utf-8')
+ (ROOT/'robots.txt').write_text('User-agent: *\nDisallow: /\n',encoding='utf-8')
+ (ROOT/'sitemap.xml').unlink(missing_ok=True)
+ print('DEMO / preview: robots.txt and X-Robots-Tag explicitly block search indexing.')
 run('tools/publish.py')
+if url and branch==prod:
+ run('tools/qa_production.py','dist',url)

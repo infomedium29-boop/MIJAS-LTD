@@ -116,3 +116,11 @@ U prethodnim odlomcima opisane su starije verzije animacije. Aktualna verzija:
 - **Header:** zadržan postojeći već ispravljeni kompaktni logotip.
 - **Cloudflare Pages:** `python3 tools/deploy.py`, izlazna mapa `dist`.
 - Demo verzija ostaje blokirana za indeksiranje do potvrde vlasnika.
+
+## Sitemap – produkcija na mijas-ltd.hr (09.12.2026.)
+
+`/sitemap.xml` na Cloudflare Pages služi funkcija `functions/sitemap.xml.js`, a ne samo statička `dist/sitemap.xml`. Funkcija sada izlistava svih 16 javnih ruta, uključujući **dizalice topline, servise i montažu**. Za produkcijske zahtjeve koristi `PUBLIC_SITE_URL=https://mijas-ltd.hr` kako bi URL-ovi uvijek pokazivali na službenu domenu.
+
+Nakon svake izmjene broja javnih stranica uskladite polje `ROUTES` u toj funkciji. Svaki produkcijski deploy sada **automatski pokreće** `tools/qa_production.py`; ako se rute sitemapa i izgrađene stranice razlikuju, build se prekida umjesto objave nepotpune karte. Provjeru možete pokrenuti i ručno s `python3 tools/qa_production.py dist`.
+
+Prije Google indeksiranja moraju biti zadovoljeni ovi uvjeti: `robots.txt` dopušta indeksiranje; produkcijski `_headers` ne šalje `X-Robots-Tag: noindex`; canonical i OG URL-ovi su apsolutni na `https://mijas-ltd.hr`; GSC prima upravo `https://mijas-ltd.hr/sitemap.xml`. Google indeksiranje nije trenutno ni zajamčeno samim slanjem sitemapa.
