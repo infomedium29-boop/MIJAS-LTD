@@ -30,11 +30,22 @@ export async function onRequestPost({ request, env }) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload), signal: AbortSignal.timeout(9000)
     });
+    
     const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.success) return reply(502, 'Slanje trenutačno nije uspjelo. Molimo pokušajte ponovno.');
+
+    if (!response.ok || !result?.success) {
+      console.error('Web3Forms API error:', {
+        status: response.status,
+        message: result?.message || 'Nema detaljne poruke',
+      });
+      return reply(502, 'Slanje trenutačno nije uspjelo. Molimo pokušajte ponovno.');
+    }
+
     return reply(200, 'Poruka uspješno poslana.', true);
-  } catch {
+  } catch (error) {
+    console.error('Web3Forms connection error:', error?.name, error?.message);
     return reply(502, 'Slanje trenutačno nije dostupno. Molimo pokušajte ponovno.');
   }
+
 }
 export function onRequestGet() { return reply(405, 'Metoda nije dopuštena.'); }
