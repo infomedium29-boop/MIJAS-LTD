@@ -152,4 +152,108 @@
     } catch (error) { say(error.message || 'Slanje nije uspjelo. Pokušajte ponovno kasnije.'); }
     finally { button.disabled = false; button.innerHTML = originalHTML; }
   });
+  // Owner-supplied photo portfolio: progressively enhanced filters, pagination, keyboard lightbox.
+  const galleryRoot = document.querySelector('[data-mijas-gallery]');
+  if (galleryRoot) {
+    const cards = [...galleryRoot.querySelectorAll('.mijas-gallery__tile')];
+    const toolbar = galleryRoot.querySelector('#gallery-toolbar');
+    const filters = [...galleryRoot.querySelectorAll('[data-filter]')];
+    const count = galleryRoot.querySelector('#gallery-count');
+    const moreRow = galleryRoot.querySelector('#gallery-footer');
+    const more = galleryRoot.querySelector('#gallery-more');
+    const lightbox = document.querySelector('#gallery-lightbox');
+    const largeImage = lightbox?.querySelector('figure img');
+    const imageCaption = lightbox?.querySelector('.mijas-gallery__lightbox-title');
+    const imageCounter = lightbox?.querySelector('.mijas-gallery__lightbox-counter');
+    const close = lightbox?.querySelector('[data-lightbox-close]');
+    const prev = lightbox?.querySelector('[data-lightbox-prev]');
+    const next = lightbox?.querySelector('[data-lightbox-next]');
+    const filtersAvailable = new Set(filters.map(btn => btn.dataset.filter));
+    let category = 'sve';
+    let visibleMax = 18;
+    let currentIndex = 0;
+    let lastFocused = null;
+    let activeCards = cards;
+    const categoryFromUrl = new URLSearchParams(location.search).get('kategorija');
+    if (categoryFromUrl && filtersAvailable.has(categoryFromUrl)) category = categoryFromUrl;
+    if (toolbar) toolbar.hidden = false;
+    const refresh = () => {
+      activeCards = cards.filter(el => category === 'sve' || el.dataset.category === category);
+      cards.forEach(card => {
+        const matched = category === 'sve' || card.dataset.category === category;
+        const position = matched ? activeCards.indexOf(card) : -1;
+        card.hidden = !matched || position >= visibleMax;
+      });
+      filters.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.filter === category)));
+      const shown = Math.min(visibleMax, activeCards.length);
+      if (count) count.textContent = `Prikazano ${shown} od ${activeCards.length} fotografija`;
+      if (moreRow) moreRow.hidden = shown >= activeCards.length;
+      if (more) more.textContent = `Prikaži još fotografija (${activeCards.length - shown}) ↓`;
+    };
+    const choose = nextCategory => {
+      if (!filtersAvailable.has(nextCategory)) return;
+      category = nextCategory;
+      visibleMax = 18;
+      const url = new URL(location.href);
+      if (category === 'sve') url.searchParams.delete('kategorija');
+      else url.searchParams.set('kategorija',category);
+      try { history.replaceState(null,'',url.pathname+url.search+url.hash); } catch (_) {}
+      refresh();
+    };
+    filters.forEach(btn => btn.addEventListener('click', () => choose(btn.dataset.filter)));
+    more?.addEventListener('click', () => { visibleMax += 18; refresh(); });
+    const display = index => {
+      if (!lightbox || !activeCards.length) return;
+      currentIndex = (index + activeCards.length) % activeCards.length;
+      const tile = activeCards[currentIndex];
+      largeImage.src = tile.dataset.full || tile.getAttribute('href');
+      largeImage.alt = tile.dataset.alt || '';
+      if (imageCaption) imageCaption.textContent = tile.dataset.alt || '';
+      if (imageCounter) imageCounter.textContent = `${currentIndex + 1} / ${activeCards.length}`;
+    };
+    const open = card => {
+      if (!lightbox || !largeImage) return;
+      // Make keyboard navigation respect the clicked category, even if a future link points to a different filter.
+      if (!activeCards.includes(card)) choose(card.dataset.category);
+      const index = activeCards.indexOf(card);
+      if (index < 0) return;
+      lastFocused = document.activeElement;
+      lightbox.hidden = false;
+      document.body.classList.add('mijas-gallery-open');
+      display(index);
+      close?.focus({preventScroll:true});
+    };
+    const dismiss = () => {
+      if (!lightbox || lightbox.hidden) return;
+      lightbox.hidden = true;
+      document.body.classList.remove('mijas-gallery-open');
+      largeImage?.removeAttribute('src');
+      lastFocused?.focus?.({preventScroll:true});
+    };
+    cards.forEach(card => card.addEventListener('click', event => { event.preventDefault(); open(card); }));
+    close?.addEventListener('click', dismiss);
+    prev?.addEventListener('click', () => display(currentIndex-1));
+    next?.addEventListener('click', () => display(currentIndex+1));
+    lightbox?.addEventListener('click', event => { if (event.target === lightbox) dismiss(); });
+    window.addEventListener('keydown', event => {
+      if (!lightbox || lightbox.hidden) return;
+      if (event.key === 'Escape') {event.preventDefault();dismiss();}
+      if (event.key === 'ArrowLeft') {event.preventDefault();display(currentIndex-1);}
+      if (event.key === 'ArrowRight') {event.preventDefault();display(currentIndex+1);}
+      if (event.key === 'Tab') {
+        const focusable = [close,prev,next].filter(Boolean);
+        const first = focusable[0]; const last = focusable[focusable.length-1];
+        if (event.shiftKey && document.activeElement === first) {event.preventDefault();last.focus();}
+        else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first.focus();}
+      }
+    });
+    let touchX = null;
+    lightbox?.addEventListener('touchstart', event => { if (event.touches.length === 1) touchX = event.touches[0].clientX; },{passive:true});
+    lightbox?.addEventListener('touchend', event => {
+      if (touchX === null || !event.changedTouches.length) return;
+      const dx = event.changedTouches[0].clientX - touchX;touchX = null;
+      if (Math.abs(dx) >= 70) display(currentIndex+(dx < 0 ? 1 : -1));
+    },{passive:true});
+    refresh();
+  }
 })();
